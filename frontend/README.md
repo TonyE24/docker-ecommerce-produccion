@@ -26,7 +26,7 @@ Este portafolio ha sido construido desde cero utilizando las tecnologías más m
 
 ## 🛠️ Tecnologías
 
-- **Framework**: [Next.js 14](https://nextjs.org/) (App Router)
+- **Framework**: [Next.js 16](https://nextjs.org/) (App Router)
 - **Lenguaje**: TypeScript
 - **Estilos**: Tailwind CSS v4
 - **Iconos**: Emojis nativos y componentes SVG
@@ -37,8 +37,8 @@ Este portafolio ha sido construido desde cero utilizando las tecnologías más m
 1.  **Clonar el repositorio**
 
     ```bash
-    git clone https://github.com/TonyE24/mi-portafolio-web.git
-    cd mi-portafolio-web
+    git clone https://github.com/TonyE24/docker-ecommerce-produccion.git
+    cd docker-ecommerce-produccion/frontend
     ```
 
 2.  **Instalar dependencias**

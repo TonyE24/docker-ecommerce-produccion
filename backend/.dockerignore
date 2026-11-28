@@ -1,7 +1,11 @@
 vendor
 node_modules
 .git
-.env
+.env*
+*.pem
+*.key
+*.p12
+*.pfx
 storage/logs/*
 storage/framework/cache/*
 storage/framework/sessions/*

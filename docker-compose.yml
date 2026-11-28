@@ -1,23 +1,39 @@
+x-backend-environment: &backend-environment
+  APP_NAME: ${APP_NAME:-Ecommerce API}
+  APP_ENV: ${APP_ENV:-production}
+  APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
+  APP_DEBUG: ${APP_DEBUG:-false}
+  APP_URL: ${APP_URL:-http://localhost:8000}
+  DB_CONNECTION: mysql
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_DATABASE: ${MYSQL_DATABASE:?Set MYSQL_DATABASE in .env}
+  DB_USERNAME: ${MYSQL_USER:?Set MYSQL_USER in .env}
+  DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+  STRIPE_KEY: ${STRIPE_KEY:-}
+  STRIPE_SECRET: ${STRIPE_SECRET:-}
+  L5_SWAGGER_GENERATE_ALWAYS: ${L5_SWAGGER_GENERATE_ALWAYS:-false}
+
 services:
   # ==========================================
   # 1. Base de Datos — MySQL 8.0
   # ==========================================
   db:
     image: mysql:8.0
-    container_name: ecommerce_mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-      MYSQL_USER: ${MYSQL_USER}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Set MYSQL_DATABASE in .env}
+      MYSQL_USER: ${MYSQL_USER:?Set MYSQL_USER in .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
     volumes:
       - mysql_data:/var/lib/mysql
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     expose:
       - "3306"
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root --password=\"$${MYSQL_ROOT_PASSWORD}\" --silent"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -29,32 +45,17 @@ services:
   # 2. Backend — API REST Laravel 12
   # ==========================================
   backend:
+    image: ecommerce-backend:local
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: ecommerce_backend
     restart: unless-stopped
     ports:
       - "8000:8000"
-    environment:
-      APP_NAME: ${APP_NAME}
-      APP_ENV: ${APP_ENV}
-      APP_KEY: ${APP_KEY}
-      APP_DEBUG: ${APP_DEBUG}
-      APP_URL: ${APP_URL}
-      DB_CONNECTION: ${DB_CONNECTION}
-      DB_HOST: db
-      DB_PORT: 3306
-      DB_DATABASE: ${MYSQL_DATABASE}
-      DB_USERNAME: ${MYSQL_USER}
-      DB_PASSWORD: ${MYSQL_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
-      STRIPE_KEY: ${STRIPE_KEY}
-      STRIPE_SECRET: ${STRIPE_SECRET}
-      L5_SWAGGER_GENERATE_ALWAYS: ${L5_SWAGGER_GENERATE_ALWAYS}
+    environment: *backend-environment
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8000/api/products || exit 1"]
       interval: 15s
@@ -63,6 +64,17 @@ services:
     networks:
       - backend-net
       - frontend-net
+
+  migrate:
+    image: ecommerce-backend:local
+    command: ["php", "artisan", "migrate", "--force"]
+    restart: "no"
+    environment: *backend-environment
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend-net
 
   # ==========================================
   # 3. Frontend — Next.js 16+ App Router
@@ -73,7 +85,6 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
-    container_name: ecommerce_frontend
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -81,6 +92,7 @@ services:
       NODE_ENV: production
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
       INTERNAL_API_URL: ${INTERNAL_API_URL}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     depends_on:
       backend:
         condition: service_healthy
